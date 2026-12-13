@@ -1,0 +1,45 @@
+{
+  "name": "@peerfoundry/mcp",
+  "version": "0.2.0",
+  "mcpName": "ai.peerfoundry/run",
+  "description": "Stdio to HTTP proxy for the PeerFoundry Run MCP server. Run Python or JavaScript in a persistent 7-day workspace. Install in Cursor, Claude Desktop and Windsurf with one command.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "peerfoundry",
+    "stdio",
+    "proxy",
+    "sandbox",
+    "workspace"
+  ],
+  "homepage": "https://peerfoundry.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/peerfoundry-ai/run-workspace.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/peerfoundry-ai/run-workspace/issues"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "./src/index.js",
+  "bin": {
+    "peerfoundry-mcp": "./bin/peerfoundry-mcp.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

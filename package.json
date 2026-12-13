@@ -1,0 +1,18 @@
+{
+  "name": "run-workspace",
+  "version": "0.2.0",
+  "private": true,
+  "description": "PeerFoundry Run Workspace: a persistent Python and JavaScript box for agents. Public examples, skill file, and the @peerfoundry/mcp stdio proxy.",
+  "license": "MIT",
+  "homepage": "https://peerfoundry.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/peerfoundry-ai/run-workspace.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js && npm test --prefix packages/mcp"
+  }
+}
