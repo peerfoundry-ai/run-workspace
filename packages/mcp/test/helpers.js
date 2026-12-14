@@ -3,6 +3,24 @@
 const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+
+// Test folders live under PEERFOUNDRY_TEST_DIR, or ~/.scratch/packager. Never in the system temp folder.
+// Each folder has mode 700. All folders are removed when the test process exits.
+const scratchDirs = [];
+function scratchDir() {
+  const baseDir = process.env.PEERFOUNDRY_TEST_DIR || path.join(os.homedir(), '.scratch', 'packager');
+  fs.mkdirSync(baseDir, { recursive: true, mode: 0o700 });
+  const dir = fs.mkdtempSync(path.join(baseDir, 'pf-test-'));
+  fs.chmodSync(dir, 0o700);
+  scratchDirs.push(dir);
+  return dir;
+}
+function cleanScratch() {
+  for (const d of scratchDirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+}
+process.on('exit', cleanScratch);
 
 const BIN = path.join(__dirname, '..', 'bin', 'peerfoundry-mcp.js');
 
@@ -49,7 +67,8 @@ function sendJson(res, obj, status = 200, headers = {}) {
 // Start the CLI and return a handle for step by step tests.
 function startCli({ args = [], env = {}, timeoutMs = 15000 } = {}) {
   const child = spawn(process.execPath, [BIN, ...args], {
-    env: { PATH: process.env.PATH, ...env },
+    // HOME points to a fresh scratch folder, so a test never touches the real saved token.
+    env: { PATH: process.env.PATH, HOME: scratchDir(), ...env },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let stdout = '';
@@ -109,4 +128,4 @@ const baseEnv = (mock, extra = {}) => ({
   ...extra,
 });
 
-module.exports = { startMock, sendJson, startCli, runCli, baseEnv, BIN };
+module.exports = { startMock, sendJson, startCli, runCli, baseEnv, BIN, scratchDir, cleanScratch };

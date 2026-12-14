@@ -5,6 +5,7 @@ const { loadConfig, ConfigError, DEFAULT_URL } = require('./config');
 const { redact, keyPrefix } = require('./redact');
 const { HttpTransport } = require('./transport');
 const { Proxy } = require('./proxy');
+const { WorkspaceToken } = require('./workspace-token');
 
 const HELP = `peerfoundry-mcp ${pkg.version}
 
@@ -18,6 +19,9 @@ Usage:
 
 Environment variables:
   PEERFOUNDRY_API_KEY                 A pf_ key or a pfw_ workspace token. Sent as "Authorization: Bearer <value>". Optional.
+                                      When set, the proxy never reads or writes the saved token file.
+  PEERFOUNDRY_NO_SAVE                 Set to 1 to turn off the saved workspace token (no read, no write).
+  PEERFOUNDRY_TOKEN_FILE              Path of the saved token file. Absolute, or starting with ~/. Default: ~/.peerfoundry/workspace-token
   PEERFOUNDRY_MCP_URL                 Server URL. Default: ${DEFAULT_URL}
   PEERFOUNDRY_TIMEOUT_MS              Request timeout in ms (100 to 600000). Default: 60000
   PEERFOUNDRY_MAX_MESSAGE_BYTES       Largest input line. Default: 4194304
@@ -26,14 +30,18 @@ Environment variables:
   PEERFOUNDRY_ALLOW_INSECURE_LOCALHOST  Set to 1 to allow plain http to localhost. For tests only.
   PEERFOUNDRY_DEBUG                   Set to 1 for debug lines on stderr.
 
+With no key set, the first run_code reply gives a pfw_ workspace token.
+The proxy saves it to ~/.peerfoundry/workspace-token (folder mode 700, file mode 600)
+and sends it on later calls. To delete it: rm ~/.peerfoundry/workspace-token
+
 Logs go to stderr only. A key or token shows as an 8 character prefix.
 More: https://peerfoundry.ai
 `;
 
-function makeLogger(stderr, apiKey, debug) {
+function makeLogger(stderr, getKey, debug) {
   return (level, message) => {
     if (level === 'debug' && !debug) return;
-    stderr.write(`[peerfoundry-mcp] ${level}: ${redact(message, apiKey)}\n`);
+    stderr.write(`[peerfoundry-mcp] ${level}: ${redact(message, getKey())}\n`);
   };
 }
 
@@ -68,10 +76,15 @@ async function main(argv, env, io = {}) {
     throw err;
   }
 
-  const log = makeLogger(stderr, config.apiKey, config.debug);
+  let workspace;
+  const currentKey = () => (workspace ? workspace.bearer : config.apiKey);
+  const log = makeLogger(stderr, currentKey, config.debug);
+  workspace = new WorkspaceToken({ env, log });
+  workspace.load();
   const transport = new HttpTransport({
     url: config.url.href,
-    apiKey: config.apiKey,
+    getApiKey: currentKey,
+    onStatus: (status, payload, body) => workspace.onStatus(status, payload, body),
     timeoutMs: config.timeoutMs,
     maxResponseBytes: config.maxResponseBytes,
     userAgent: `peerfoundry-mcp/${pkg.version}`,
@@ -87,11 +100,11 @@ async function main(argv, env, io = {}) {
     if (!stdoutBroken) stdout.write(line);
   };
 
-  const proxy = new Proxy({ transport, write, log, maxMessageBytes: config.maxMessageBytes });
+  const proxy = new Proxy({ transport, write, log, maxMessageBytes: config.maxMessageBytes, workspace });
 
   log(
     'info',
-    `v${pkg.version} -> ${config.url.origin}${config.url.pathname} key=${keyPrefix(config.apiKey)} timeout=${config.timeoutMs}ms`
+    `v${pkg.version} -> ${config.url.origin}${config.url.pathname} key=${keyPrefix(currentKey())} source=${workspace.source} timeout=${config.timeoutMs}ms`
   );
   if (config.apiKey && !config.apiKey.startsWith('pf_') && !config.apiKey.startsWith('pfw_')) {
     log('warn', 'PEERFOUNDRY_API_KEY does not start with "pf_" or "pfw_". Check the value.');

@@ -73,7 +73,7 @@ test('initialize, tools/list and tools/call pass through JSON replies', async (t
   assert.equal(first.headers['content-type'], 'application/json');
   assert.equal(first.headers.accept, 'application/json, text/event-stream');
   assert.equal(first.headers['user-agent'], `peerfoundry-mcp/${require('../package.json').version}`);
-  assert.equal(require('../package.json').version, '0.2.0');
+  assert.equal(require('../package.json').version, '0.3.0');
   assert.equal(first.headers.authorization, undefined);
 });
 

@@ -24,7 +24,7 @@ function walk(dir, out = []) {
 test('required repo files exist', () => {
   for (const f of ['README.md', 'SKILL.md', 'LICENSE', '.gitignore', 'package.json', 'examples/three-call-recipe.sh',
     'packages/mcp/package.json', 'packages/mcp/README.md', 'packages/mcp/LICENSE', 'packages/mcp/.gitignore',
-    'packages/mcp/bin/peerfoundry-mcp.js', 'packages/mcp/src/redact.js']) {
+    'packages/mcp/bin/peerfoundry-mcp.js', 'packages/mcp/src/redact.js', 'packages/mcp/src/workspace-token.js']) {
     assert.ok(fs.existsSync(path.join(ROOT, f)), f);
   }
 });
@@ -56,7 +56,7 @@ test('no real secret shapes outside test fixtures', () => {
 
 test('docs pin @peerfoundry/mcp to the package version and link the policies', () => {
   const pkg = require('../packages/mcp/package.json');
-  assert.equal(pkg.version, '0.2.0');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.mcpName, 'ai.peerfoundry/run');
   for (const f of ['README.md', 'SKILL.md', 'packages/mcp/README.md']) {
     const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -189,4 +189,44 @@ test('recipe keeps the token out of curl argv', () => {
   const src = fs.readFileSync(RECIPE, 'utf8');
   assert.ok(!/-H "Authorization/.test(src), 'no Authorization header in argv');
   assert.ok(src.includes('curl -sS --fail-with-body -m 60 -K -'), 'curl reads its config from stdin');
+});
+
+test('README and SKILL describe the saved token: path, modes, precedence, opt-out, delete', () => {
+  for (const f of ['README.md', 'SKILL.md', 'packages/mcp/README.md']) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(t.includes('~/.peerfoundry/workspace-token'), f + ' path');
+    assert.ok(t.includes('PEERFOUNDRY_NO_SAVE=1'), f + ' opt-out');
+    assert.ok(t.includes('PEERFOUNDRY_API_KEY'), f + ' precedence');
+    assert.ok(/mode 700/.test(t) && /mode 600/.test(t), f + ' modes');
+  }
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('rm ~/.peerfoundry/workspace-token'), 'delete command');
+});
+
+test('README links to the Glama listing near the top', () => {
+  const lines = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split('\n');
+  const i = lines.findIndex((l) => l.includes('https://glama.ai/mcp/connectors/ai.peerfoundry/run'));
+  assert.ok(i >= 0 && i < 10, 'Glama link in the first 10 lines');
+  assert.ok(!lines.join('\n').includes('/badge'), 'the badge URL returns 404, so no badge');
+});
+
+test('the proxy copy holds the saved token code and no real token file path leaks into tests', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'packages/mcp/src/workspace-token.js'), 'utf8');
+  assert.ok(t.includes('^pfw_[0-9a-f]{32}' + String.fromCharCode(36)), 'token regex');
+  assert.ok(t.includes('PEERFOUNDRY_TOKEN_FILE'), 'test override');
+  for (const f of walk(path.join(ROOT, 'packages/mcp/test'))) {
+    assert.ok(!/['"]\/tmp\b/.test(fs.readFileSync(f, 'utf8')), 'no /tmp in ' + f);
+  }
+});
+
+test('recipe check_token uses the 32 hex token regex', () => {
+  const src = fs.readFileSync(RECIPE, 'utf8');
+  assert.ok(src.includes('^pfw_[0-9a-f]{32}' + String.fromCharCode(36)), 'check_token regex');
+  assert.ok(!src.includes('^pfw_[0-9a-f]+' + String.fromCharCode(36)), 'no open length regex');
+});
+
+test('SKILL.md does not quote the old workspace notice text', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'SKILL.md'), 'utf8');
+  assert.ok(!t.includes('Pass it next session'), 'old notice text');
+  assert.ok(t.includes('Read `workspace_notice` in each reply and follow it.'), 'points to workspace_notice');
 });

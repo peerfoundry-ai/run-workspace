@@ -1,6 +1,6 @@
 {
   "name": "@peerfoundry/mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mcpName": "ai.peerfoundry/run",
   "description": "Stdio to HTTP proxy for the PeerFoundry Run MCP server. Run Python or JavaScript in a persistent 7-day workspace. Install in Cursor, Claude Desktop and Windsurf with one command.",
   "keywords": [

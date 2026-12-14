@@ -26,9 +26,12 @@ const CODE_NETWORK = -32002;
 const CODE_BAD_RESPONSE = -32003;
 
 class HttpTransport {
-  constructor({ url, apiKey, timeoutMs, maxResponseBytes, userAgent, log, fetchImpl }) {
+  constructor({ url, apiKey, getApiKey, onStatus, timeoutMs, maxResponseBytes, userAgent, log, fetchImpl }) {
     this.url = url;
     this.apiKey = apiKey;
+    // Optional. getApiKey() gives the current Bearer value. onStatus(status, payload, body) sees each HTTP error and its parsed JSON body.
+    this.getApiKey = getApiKey;
+    this.onStatus = onStatus;
     this.timeoutMs = timeoutMs;
     this.maxResponseBytes = maxResponseBytes;
     this.userAgent = userAgent;
@@ -51,13 +54,18 @@ class HttpTransport {
     return false;
   }
 
+  currentKey() {
+    return this.getApiKey ? this.getApiKey() : this.apiKey;
+  }
+
   buildHeaders(extra) {
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       'User-Agent': this.userAgent,
     };
-    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
+    const key = this.currentKey();
+    if (key) headers.Authorization = `Bearer ${key}`;
     if (this.sessionId) headers['Mcp-Session-Id'] = this.sessionId;
     if (isSafeProtocolVersion(this.protocolVersion)) headers['MCP-Protocol-Version'] = this.protocolVersion;
     return Object.assign(headers, extra);
@@ -80,6 +88,7 @@ class HttpTransport {
     }, this.timeoutMs);
     try {
       const headers = this.buildHeaders();
+      const hadKey = Boolean(headers.Authorization);
       if (isInitialize) delete headers['MCP-Protocol-Version'];
       let res;
       try {
@@ -114,17 +123,28 @@ class HttpTransport {
       if (!res.ok) {
         // A JSON-RPC error body is safe to pass on. Anything else becomes a generic error.
         let passed = false;
+        let parsed;
         if (type.includes('application/json')) {
           const text = await this.readText(res, controller, () => timedOut);
-          const parsed = tryParse(text);
+          parsed = tryParse(text);
+        } else {
+          await discard(res);
+        }
+        let authNote;
+        if (this.onStatus) {
+          try {
+            authNote = this.onStatus(res.status, payload, parsed);
+          } catch (_e) {
+            authNote = undefined;
+          }
+        }
+        if (parsed !== undefined) {
           if (isRpcMessage(parsed) && parsed.error !== undefined) {
             onMessage(parsed);
             passed = true;
           } else {
-            this.log('debug', `upstream HTTP ${res.status} body: ${truncate(text, 200)}`);
+            this.log('debug', `upstream HTTP ${res.status} body: ${truncate(JSON.stringify(parsed), 200)}`);
           }
-        } else {
-          await discard(res);
         }
         if (res.status === 404 && this.sessionId) {
           this.log('warn', 'upstream says the session is gone (HTTP 404). Session id cleared.');
@@ -132,7 +152,7 @@ class HttpTransport {
           this.protocolVersion = undefined;
         }
         if (passed) return;
-        throw new TransportError(CODE_HTTP, httpMessage(res.status, Boolean(this.apiKey)), { status: res.status });
+        throw new TransportError(CODE_HTTP, authNote || httpMessage(res.status, hadKey), { status: res.status });
       }
 
       if (type.includes('text/event-stream')) {
@@ -188,7 +208,7 @@ class HttpTransport {
     }
     if (this.closing) return new TransportError(CODE_NETWORK, 'The proxy is shutting down.');
     const cause = err && err.cause && err.cause.code ? ` (${err.cause.code})` : '';
-    return new TransportError(CODE_NETWORK, redact(`Network error talking to upstream${cause}.`, this.apiKey));
+    return new TransportError(CODE_NETWORK, redact(`Network error talking to upstream${cause}.`, this.currentKey()));
   }
 
   async readText(res, controller, wasTimedOut) {

@@ -17,8 +17,10 @@ function errorResponse(id, code, message, data) {
 
 class Proxy {
   // input: readable stream of newline-delimited JSON. write(line) sends one line to stdout.
-  constructor({ transport, write, log, maxMessageBytes }) {
+  constructor({ transport, write, log, maxMessageBytes, workspace }) {
     this.transport = transport;
+    // Optional WorkspaceToken. It sees each reply to a request.
+    this.workspace = workspace;
     this.write = write;
     this.log = log;
     this.maxMessageBytes = maxMessageBytes;
@@ -139,12 +141,25 @@ class Proxy {
       .filter((m) => m.method === 'initialize' && Object.prototype.hasOwnProperty.call(m, 'id'))
       .map((m) => m.id);
     const seen = new Set();
+    const requestsById = new Map();
+    for (const m of items) {
+      if (typeof m.method === 'string' && Object.prototype.hasOwnProperty.call(m, 'id') && isValidId(m.id)) {
+        requestsById.set(m.id, m);
+      }
+    }
 
     const onMessage = (reply) => {
       const replies = Array.isArray(reply) ? reply : [reply];
       for (const r of replies) {
         if (r.id !== undefined && r.id !== null && (r.result !== undefined || r.error !== undefined)) {
           seen.add(r.id);
+          if (this.workspace && r.method === undefined && requestsById.has(r.id)) {
+            try {
+              this.workspace.onReply(requestsById.get(r.id), r);
+            } catch (_e) {
+              this.log('warn', 'could not process the workspace token in a reply.');
+            }
+          }
           if (initIds.includes(r.id) && r.result && typeof r.result.protocolVersion === 'string') {
             this.transport.setProtocolVersion(r.result.protocolVersion);
           }

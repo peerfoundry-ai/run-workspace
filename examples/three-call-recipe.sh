@@ -33,7 +33,7 @@ auth_curl() {
 }
 
 check_token() {
-  [[ "$1" =~ ^pfw_[0-9a-f]+$ ]] || { echo "No pfw_ workspace token in the reply. Stop." >&2; exit 1; }
+  [[ "$1" =~ ^pfw_[0-9a-f]{32}$ ]] || { echo "No pfw_ workspace token in the reply. Stop." >&2; exit 1; }
 }
 
 if [ -z "$TOKEN" ]; then
@@ -42,7 +42,7 @@ if [ -z "$TOKEN" ]; then
     -H "content-type: application/json" \
     -d '{"language":"python","code":"open(\"/workspace/notes.txt\",\"w\").write(\"hello from call 1\\n\")"}')"
   printf '%s\n' "$REPLY1" | pretty
-  TOKEN="$(printf '%s' "$REPLY1" | grep -o '"workspace_token": *"pfw_[0-9a-f]*"' | head -n 1 | sed 's/.*"\(pfw_[0-9a-f]*\)"/\1/')"
+  TOKEN="$(printf '%s' "$REPLY1" | grep -o '"workspace_token": *"pfw_[0-9a-f]\{32\}"' | head -n 1 | sed 's/.*"\(pfw_[0-9a-f]*\)"/\1/')"
   check_token "$TOKEN"
   echo
   echo "Token prefix: ${TOKEN:0:8}..."

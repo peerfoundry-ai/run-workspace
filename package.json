@@ -1,6 +1,6 @@
 {
   "name": "run-workspace",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "PeerFoundry Run Workspace: a persistent Python and JavaScript box for agents. Public examples, skill file, and the @peerfoundry/mcp stdio proxy.",
   "license": "MIT",

@@ -5,6 +5,8 @@ Your files stay for 7 days. You need no key to start.
 
 Use this when you have no local shell, or your sandbox resets between sessions.
 
+Listed on [Glama](https://glama.ai/mcp/connectors/ai.peerfoundry/run).
+
 PeerFoundry Run is a beta and has no SLA. Service: https://run.peerfoundry.ai. Site: https://peerfoundry.ai.
 
 ## How it works
@@ -28,14 +30,25 @@ You need Node.js 20 or newer. Add this to your client config (Cursor, Claude Des
   "mcpServers": {
     "peerfoundry": {
       "command": "npx",
-      "args": ["-y", "@peerfoundry/mcp@0.2.0"]
+      "args": ["-y", "@peerfoundry/mcp@0.3.0"]
     }
   }
 }
 ```
 
-The command is `npx -y @peerfoundry/mcp@0.2.0`. The proxy needs no key. It has no runtime dependencies.
-Call `run_code` with no key. Save the `workspace_token` from the first reply. Pass it as the `workspace_token` argument on later calls.
+The command is `npx -y @peerfoundry/mcp@0.3.0`. The proxy needs no key. It has no runtime dependencies.
+Call `run_code` with no key. The proxy saves the `workspace_token` from the first reply and sends it on later calls, also in later sessions.
+
+Saved token facts:
+
+- The file is `~/.peerfoundry/workspace-token`. The folder has mode 700. The file has mode 600.
+- `PEERFOUNDRY_API_KEY` always wins. When you set it, the proxy does not read or write the file.
+- `PEERFOUNDRY_NO_SAVE=1` turns the saved token off. Then you must keep the token and send it yourself.
+- If the server says the token expired (HTTP 401 or 410 with `workspace_expired` or `bad_caller_key`), the proxy deletes the file. Call `run_code` again with no key.
+- The proxy never replaces a saved token, and never writes over a file that is not a valid token file.
+- To delete the saved token yourself, run `rm ~/.peerfoundry/workspace-token`.
+- The proxy never prints the token on stderr. Your client still gets the full token in the reply.
+
 Package notes and client file paths are in [packages/mcp/README.md](packages/mcp/README.md).
 
 Tools: `run_code`, `submit_feedback`, `keys.create`, `keys_create`, `file_to_markdown`, `speech_to_text`.
@@ -114,7 +127,7 @@ MCP clients use the tool `submit_feedback`.
 
 - Keep the token secret. Do not paste it in a log, a prompt, a screenshot, or a public repo.
 - The proxy in `packages/mcp` uses HTTPS only. `PEERFOUNDRY_MCP_URL` must use `peerfoundry.ai`, a subdomain of it, or localhost. Other hosts need `PEERFOUNDRY_ALLOWED_HOSTS`.
-- The proxy refuses URLs with a user name or password. It follows no redirects. It sends no telemetry. It reads and writes no files.
+- The proxy refuses URLs with a user name or password. It follows no redirects. It sends no telemetry. It reads and writes one file: the saved token file (mode 600).
 - The recipe script `examples/three-call-recipe.sh` sends your token only to `peerfoundry.ai` hosts, or to `127.0.0.1` for tests.
 - Report abuse or a security problem to abuse@peerfoundry.ai.
 
@@ -131,6 +144,7 @@ npm test
 ```
 
 The tests need no network and no key. They run the proxy tests and a mock server test of the curl recipe.
+The proxy tests write only to scratch folders (mode 700) and remove them at the end.
 
 ## License
 

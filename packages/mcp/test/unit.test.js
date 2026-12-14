@@ -157,7 +157,7 @@ test('package has no runtime dependencies and sets the expected fields', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   assert.equal(pkg.name, '@peerfoundry/mcp');
-  assert.equal(pkg.version, '0.2.0');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.mcpName, 'ai.peerfoundry/run');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.dependencies, undefined);

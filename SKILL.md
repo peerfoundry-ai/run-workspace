@@ -27,7 +27,17 @@ REST: `POST https://run.peerfoundry.ai/v1/run` with `language` (`python` or `jav
 
 MCP: use the tool `run_code` at `https://run.peerfoundry.ai/mcp`. In MCP, send the token as the header `Authorization: Bearer pfw_...`, the header `X-Caller-Key`, or the tool argument `workspace_token` or `caller_key`. A header wins over an argument.
 
-Command line setup for MCP clients that start local programs: `npx -y @peerfoundry/mcp@0.2.0`.
+Command line setup for MCP clients that start local programs: `npx -y @peerfoundry/mcp@0.3.0`.
+
+With that proxy, you do not save the token yourself:
+
+- The proxy saves the first `workspace_token` to `~/.peerfoundry/workspace-token` (folder mode 700, file mode 600).
+- The proxy sends it as the Bearer on every later call and in later sessions. Do not start a new keyless call. It makes a new empty workspace.
+- A key in `PEERFOUNDRY_API_KEY` wins over the saved file. `PEERFOUNDRY_NO_SAVE=1` turns the saved token off.
+- The saved header wins over a `workspace_token` argument. To use another workspace, set `PEERFOUNDRY_API_KEY` or `PEERFOUNDRY_NO_SAVE=1`.
+- If the token expired (401 or 410 with `workspace_expired` or `bad_caller_key`), the proxy deletes the file. Call `run_code` again with no key.
+- The proxy never replaces a saved token. A token is `pfw_` plus 32 lowercase hex characters.
+- Never print the token. The proxy prints only an 8 character prefix on stderr.
 
 A runnable example is in `examples/three-call-recipe.sh`.
 
@@ -35,7 +45,7 @@ A runnable example is in `examples/three-call-recipe.sh`.
 
 - `stdout`, `stderr`, `exit_code`, `status`, `duration_ms`, `run_id`.
 - `status` is `ok`, `exit_nonzero`, `timeout`, or `infra_error`.
-- `workspace_notice`: "Save this token. Pass it next session to keep your files."
+- `workspace_notice`: instructions about the token. Read `workspace_notice` in each reply and follow it.
 - `workspace_files`: each saved file with its path (relative to `/workspace`), its size, and `content_untrusted: true`.
 - `workspace_expires_at`: the expiry in Asia/Dubai (UTC+4) and in UTC.
 
